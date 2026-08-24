@@ -7,6 +7,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,400;0,6..12,600;0,6..12,700;0,6..12,800;1,6..12,600&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.13.0/firebase-firestore-compat.js"></script>
 <style>
   :root {
     /* Paleta HAPO — só estas 3 cores + branco/preto puro como neutros técnicos */
@@ -338,14 +341,14 @@
     <div class="modal-head">
       <div>
         <h2>Backup dos dados</h2>
-        <div class="sub">Os dados ficam salvos neste navegador. Exporte de vez em quando para não depender só disso.</div>
+        <div class="sub">Os dados ficam sincronizados no servidor. Exporte de vez em quando para ter uma cópia de segurança.</div>
       </div>
       <button class="ghost" onclick="closeModal('overlay-dados')">✕</button>
     </div>
-    <p style="font-size:13.5px; color:var(--ink-soft); margin-top:0;">Exportar gera um arquivo .json com todos os eventos, cronogramas, checklists e os pacotes de clientes. Importar substitui os dados atuais pelo conteúdo do arquivo escolhido.</p>
+    <p style="font-size:13.5px; color:var(--ink-soft); margin-top:0;">Exportar gera um arquivo .json com todos os eventos, cronogramas, checklists e os pacotes de clientes. Importar substitui os dados atuais (de todo mundo) pelo conteúdo do arquivo escolhido — só disponível com login.</p>
     <div class="modal-actions" style="justify-content:flex-start; flex-wrap:wrap;">
       <button class="primary" onclick="exportarDados()">⭳ Exportar dados (.json)</button>
-      <button onclick="document.getElementById('import-file').click()">⭱ Importar arquivo</button>
+      <button id="btn-importar" onclick="document.getElementById('import-file').click()">⭱ Importar arquivo</button>
       <input type="file" id="import-file" accept=".json" style="display:none" onchange="importarDados(event)" />
     </div>
   </div>
@@ -408,9 +411,45 @@
   </div>
 </div>
 
+<!-- Modal: login (libera edição) -->
+<div class="overlay" id="overlay-login">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2>Entrar para editar</h2>
+        <div class="sub">Sem login, o painel fica em modo somente-leitura para quem abrir o link.</div>
+      </div>
+      <button class="ghost" onclick="closeModal('overlay-login')">✕</button>
+    </div>
+    <label class="field">E-mail</label>
+    <input type="email" id="login-email" placeholder="seu@email.com" autocomplete="username" />
+    <label class="field">Senha</label>
+    <input type="password" id="login-senha" placeholder="Senha" autocomplete="current-password" onkeydown="if(event.key==='Enter'){fazerLogin(); event.preventDefault();}" />
+    <div id="login-erro" style="display:none; color:var(--accent); font-size:12.5px; margin-top:-6px; margin-bottom:10px;"></div>
+    <div class="modal-actions">
+      <button onclick="closeModal('overlay-login')">Cancelar</button>
+      <button class="primary" onclick="fazerLogin()">Entrar</button>
+    </div>
+  </div>
+</div>
+
 <script>
-/* ---------- Estado e persistência ---------- */
-const STORAGE_KEY = 'hapo_painel_eventos_v9';
+/* ---------- Estado e persistência (Firebase Firestore, compartilhado entre navegadores) ---------- */
+const STORAGE_KEY = 'hapo_painel_eventos_v9'; // cache local só para pintura instantânea; a fonte real é o Firestore
+
+const firebaseConfig = {
+  apiKey: "AIzaSyCccaukqEt12JFBqgpc8kue9miybMdEpFk",
+  authDomain: "eventos-hapo.firebaseapp.com",
+  projectId: "eventos-hapo",
+  storageBucket: "eventos-hapo.firebasestorage.app",
+  messagingSenderId: "94691654484",
+  appId: "1:94691654484:web:67930e708781ad1676a6c1"
+};
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+const docEstado = db.collection('painel').doc('estado');
+let firestorePronto = false;
 
 function statusLabel(s) {
   return { planejamento: 'Planejamento', confirmado: 'Confirmado', em_andamento: 'Em andamento', concluido: 'Concluído' }[s] || s;
@@ -634,10 +673,13 @@ let state = {
   editandoAtividade: null,
   editandoPacoteId: null,
   filtroPacoteEvento: 'todos',
-  filtroPacoteTexto: ''
+  filtroPacoteTexto: '',
+  editavel: false,
+  carregando: true
 };
 
-function loadData() {
+// Pintura otimista com o último dado conhecido neste navegador, antes do Firestore responder.
+function loadCacheLocal() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -645,17 +687,89 @@ function loadData() {
       state.eventos = dados.eventos || [];
       state.pacotes = dados.pacotes || [];
       state.eventos.forEach(ajustarChecklistParaCidade);
-      return;
+      state.carregando = false; // já tem algo pra mostrar; o Firestore atualiza por cima assim que responder
     }
-  } catch (e) { /* localStorage indisponível — segue com seed em memória */ }
-  state.eventos = seedData();
-  state.pacotes = [];
-  saveData();
+  } catch (e) { /* sem cache local, segue com a tela de carregamento até o Firestore responder */ }
 }
-function saveData() {
+function salvarCacheLocal() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ eventos: state.eventos, pacotes: state.pacotes })); }
   catch (e) { /* segue só em memória nesta sessão do navegador */ }
 }
+
+let __salvarTimeout = null;
+function saveData() {
+  salvarCacheLocal();
+  clearTimeout(__salvarTimeout);
+  __salvarTimeout = setTimeout(salvarNoFirestore, 400);
+}
+function salvarNoFirestore() {
+  if (!auth.currentUser) return; // sem login não grava — as regras do Firestore também bloqueiam isso do lado do servidor
+  docEstado.set({
+    eventos: state.eventos,
+    pacotes: state.pacotes,
+    atualizadoEm: firebase.firestore.FieldValue.serverTimestamp()
+  }).catch(err => {
+    console.error('Falha ao salvar no Firestore:', err);
+    alert('Não consegui salvar essa alteração no servidor. Verifique sua conexão e tente de novo — o item pode não estar salvo para os outros navegadores ainda.');
+  });
+}
+
+function iniciarSync() {
+  docEstado.onSnapshot(snapshot => {
+    if (snapshot.metadata.hasPendingWrites) return; // eco da própria escrita local, já refletida na tela
+    if (!snapshot.exists) {
+      if (!firestorePronto) {
+        firestorePronto = true;
+        state.eventos = seedData();
+        state.pacotes = [];
+        state.carregando = false;
+        salvarCacheLocal();
+        if (auth.currentUser) salvarNoFirestore();
+        render();
+      }
+      return;
+    }
+    const dados = snapshot.data();
+    state.eventos = dados.eventos || [];
+    state.pacotes = dados.pacotes || [];
+    state.eventos.forEach(ajustarChecklistParaCidade);
+    firestorePronto = true;
+    state.carregando = false;
+    salvarCacheLocal();
+    if (!document.querySelector('.overlay.open')) render();
+  }, err => {
+    console.error('Erro de conexão com o Firestore:', err);
+    state.carregando = false;
+    render();
+  });
+}
+
+/* ---------- Login (só quem entra com e-mail/senha pode editar) ---------- */
+function abrirLogin() {
+  document.getElementById('login-email').value = '';
+  document.getElementById('login-senha').value = '';
+  document.getElementById('login-erro').style.display = 'none';
+  openModal('overlay-login');
+}
+function fazerLogin() {
+  const email = document.getElementById('login-email').value.trim();
+  const senha = document.getElementById('login-senha').value;
+  const erroEl = document.getElementById('login-erro');
+  erroEl.style.display = 'none';
+  auth.signInWithEmailAndPassword(email, senha)
+    .then(() => { closeModal('overlay-login'); })
+    .catch(err => {
+      erroEl.textContent = 'Não consegui entrar: confira e-mail e senha.';
+      erroEl.style.display = 'block';
+    });
+}
+function fazerLogout() {
+  auth.signOut();
+}
+auth.onAuthStateChanged(user => {
+  state.editavel = !!user;
+  render();
+});
 
 /* ---------- Utilidades ---------- */
 function fmtData(d) {
@@ -696,9 +810,16 @@ function pacotePct(p) { return p.quantidadeTotal ? Math.round((p.quantidadeUsada
 /* ---------- Render principal ---------- */
 function renderNavGlobal() {
   return `
-    <div class="global-nav">
-      <div class="gnav-item ${state.view==='eventos'?'active':''}" onclick="setView('eventos')">🗓 Eventos</div>
-      <div class="gnav-item ${state.view==='clientes'?'active':''}" onclick="setView('clientes')">🎟 Clientes &amp; pacotes</div>
+    <div class="global-nav" style="justify-content: space-between; display:flex;">
+      <div style="display:flex;">
+        <div class="gnav-item ${state.view==='eventos'?'active':''}" onclick="setView('eventos')">🗓 Eventos</div>
+        <div class="gnav-item ${state.view==='clientes'?'active':''}" onclick="setView('clientes')">🎟 Clientes &amp; pacotes</div>
+      </div>
+      <div style="display:flex; align-items:center; padding-right:4px;">
+        ${state.editavel
+          ? `<span style="font-size:12px; color:var(--ink-soft); margin-right:10px;">🔓 modo edição</span><button class="ghost" onclick="fazerLogout()">Sair</button>`
+          : `<span style="font-size:12px; color:var(--ink-soft); margin-right:10px;">🔒 somente visualização</span><button class="ghost" onclick="abrirLogin()">Entrar para editar</button>`}
+      </div>
     </div>
   `;
 }
@@ -706,6 +827,10 @@ function setView(v) { state.view = v; state.eventoAtualId = null; render(); }
 
 function render() {
   const app = document.getElementById('app');
+  if (state.carregando) {
+    app.innerHTML = renderNavGlobal() + `<div class="empty" style="margin-top:40px;">Carregando dados do servidor...</div>`;
+    return;
+  }
   let corpo;
   if (state.view === 'clientes') {
     corpo = renderClientes();
@@ -730,7 +855,7 @@ function renderLista() {
       </div>
       <div class="top-actions">
         <button onclick="openDadosModal()">Backup</button>
-        <button class="primary" onclick="abrirNovoEvento()">+ Novo evento</button>
+        ${state.editavel ? `<button class="primary" onclick="abrirNovoEvento()">+ Novo evento</button>` : ''}
       </div>
     </header>
 
@@ -765,7 +890,7 @@ function renderLista() {
       </div>
     `}
 
-    <footer class="hint">Dados salvos neste navegador. Use "Backup" para exportar um .json de segurança de vez em quando.</footer>
+    <footer class="hint">Dados sincronizados em tempo real entre navegadores. Use "Backup" para exportar um .json de segurança de vez em quando.</footer>
   `;
 }
 
@@ -785,8 +910,10 @@ function renderDetalheEvento() {
         <h1 style="margin-top:8px;">${escapeHtml(ev.nome || 'Sem nome')}</h1>
       </div>
       <div class="top-actions">
-        <button onclick="abrirEditarEvento('${ev.id}')">Editar evento</button>
-        <button class="danger-text" onclick="excluirEvento('${ev.id}')">Excluir</button>
+        ${state.editavel ? `
+          <button onclick="abrirEditarEvento('${ev.id}')">Editar evento</button>
+          <button class="danger-text" onclick="excluirEvento('${ev.id}')">Excluir</button>
+        ` : ''}
       </div>
     </header>
 
@@ -818,10 +945,12 @@ function renderCronogramaTab(ev) {
   return `
     <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:4px;">
       <h2 style="font-size:15px; margin:0;">Cronograma do dia</h2>
-      <div style="display:flex; gap:8px;">
-        <button onclick="adicionarDia('${ev.id}')">+ Adicionar dia</button>
-        <button class="primary" onclick="abrirNovaAtividade('${ev.id}', ${diaIdx})">+ Atividade</button>
-      </div>
+      ${state.editavel ? `
+        <div style="display:flex; gap:8px;">
+          <button onclick="adicionarDia('${ev.id}')">+ Adicionar dia</button>
+          <button class="primary" onclick="abrirNovaAtividade('${ev.id}', ${diaIdx})">+ Atividade</button>
+        </div>
+      ` : ''}
     </div>
 
     ${ev.dias.length > 1 ? `
@@ -836,7 +965,7 @@ function renderCronogramaTab(ev) {
 
     <div style="margin-bottom:14px; max-width:220px;">
       <label class="field">Data deste dia</label>
-      <input type="date" value="${dia.data || ''}" onchange="atualizarDataDia('${ev.id}', ${diaIdx}, this.value)" />
+      <input type="date" value="${dia.data || ''}" ${state.editavel?'':'disabled'} onchange="atualizarDataDia('${ev.id}', ${diaIdx}, this.value)" />
     </div>
 
     <div style="background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden;">
@@ -855,8 +984,10 @@ function renderCronogramaTab(ev) {
                 <td>${escapeHtml(a.responsavel || '—')}</td>
                 <td>${escapeHtml(a.recursos || '—')}</td>
                 <td class="col-actions">
-                  <button class="ghost" title="Editar" onclick="abrirEditarAtividade('${ev.id}', ${diaIdx}, '${a.id}')">✎</button>
-                  <button class="ghost danger-text" title="Excluir" onclick="excluirAtividade('${ev.id}', ${diaIdx}, '${a.id}')">✕</button>
+                  ${state.editavel ? `
+                    <button class="ghost" title="Editar" onclick="abrirEditarAtividade('${ev.id}', ${diaIdx}, '${a.id}')">✎</button>
+                    <button class="ghost danger-text" title="Excluir" onclick="excluirAtividade('${ev.id}', ${diaIdx}, '${a.id}')">✕</button>
+                  ` : ''}
                 </td>
               </tr>
             `).join('')}
@@ -887,17 +1018,19 @@ function renderChecklistTab(ev) {
               ${g.itens.map(it => `
                 <li>
                   <label>
-                    <input type="checkbox" ${it.feito?'checked':''} onchange="toggleChecklistItem('${ev.id}',${i},${j},'${it.id}')" />
+                    <input type="checkbox" ${it.feito?'checked':''} ${state.editavel?'':'disabled'} onchange="toggleChecklistItem('${ev.id}',${i},${j},'${it.id}')" />
                     <span class="${it.feito?'done':''}">${escapeHtml(it.texto)}</span>
                   </label>
-                  <button class="ghost danger-text" title="Remover item" onclick="removerItemChecklist('${ev.id}',${i},${j},'${it.id}')">✕</button>
+                  ${state.editavel ? `<button class="ghost danger-text" title="Remover item" onclick="removerItemChecklist('${ev.id}',${i},${j},'${it.id}')">✕</button>` : ''}
                 </li>
               `).join('')}
             </ul>
-            <div class="add-item-row">
-              <input type="text" placeholder="+ adicionar item nesta seção" id="novo-item-${i}-${j}" onkeydown="if(event.key==='Enter'){adicionarItemChecklist('${ev.id}',${i},${j}); event.preventDefault();}" />
-              <button class="small" onclick="adicionarItemChecklist('${ev.id}',${i},${j})">Adicionar</button>
-            </div>
+            ${state.editavel ? `
+              <div class="add-item-row">
+                <input type="text" placeholder="+ adicionar item nesta seção" id="novo-item-${i}-${j}" onkeydown="if(event.key==='Enter'){adicionarItemChecklist('${ev.id}',${i},${j}); event.preventDefault();}" />
+                <button class="small" onclick="adicionarItemChecklist('${ev.id}',${i},${j})">Adicionar</button>
+              </div>
+            ` : ''}
           `).join('')}
         </div>
       `;
@@ -1065,7 +1198,10 @@ function removerItemChecklist(evId, catIdx, grupoIdx, itemId) {
 /* ---------- Modais ---------- */
 function openModal(id) { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
-function openDadosModal() { openModal('overlay-dados'); }
+function openDadosModal() {
+  document.getElementById('btn-importar').style.display = state.editavel ? '' : 'none';
+  openModal('overlay-dados');
+}
 
 /* ---------- Backup ---------- */
 function exportarDados() {
@@ -1080,6 +1216,7 @@ function exportarDados() {
   URL.revokeObjectURL(url);
 }
 function importarDados(event) {
+  if (!state.editavel) { alert('Entre com login para importar dados.'); return; }
   const file = event.target.files[0];
   if (!file) return;
   const reader = new FileReader();
@@ -1127,7 +1264,7 @@ function renderClientes() {
       </div>
       <div class="top-actions">
         <button onclick="openDadosModal()">Backup</button>
-        <button class="primary" onclick="abrirNovoPacote()">+ Novo registro</button>
+        ${state.editavel ? `<button class="primary" onclick="abrirNovoPacote()">+ Novo registro</button>` : ''}
       </div>
     </header>
 
@@ -1174,14 +1311,18 @@ function renderClientes() {
                     <div class="progress-bar"><div class="fill" style="width:${pacotePct(p)}%"></div></div>
                     <span class="nums">${p.quantidadeUsada}/${p.quantidadeTotal}</span>
                   </div>
-                  <div class="uso-btns">
-                    <button onclick="ajustarUsoPacote('${p.id}', -1)">−1 usado</button>
-                    <button onclick="ajustarUsoPacote('${p.id}', 1)">+1 usado</button>
-                  </div>
+                  ${state.editavel ? `
+                    <div class="uso-btns">
+                      <button onclick="ajustarUsoPacote('${p.id}', -1)">−1 usado</button>
+                      <button onclick="ajustarUsoPacote('${p.id}', 1)">+1 usado</button>
+                    </div>
+                  ` : ''}
                 </td>
                 <td class="col-actions">
-                  <button class="ghost" title="Editar" onclick="abrirEditarPacote('${p.id}')">✎</button>
-                  <button class="ghost danger-text" title="Excluir" onclick="excluirPacote('${p.id}')">✕</button>
+                  ${state.editavel ? `
+                    <button class="ghost" title="Editar" onclick="abrirEditarPacote('${p.id}')">✎</button>
+                    <button class="ghost danger-text" title="Excluir" onclick="excluirPacote('${p.id}')">✕</button>
+                  ` : ''}
                 </td>
               </tr>
             `).join('')}
@@ -1190,7 +1331,7 @@ function renderClientes() {
       </div>
     `}
 
-    <footer class="hint">Dados salvos neste navegador. Use "Backup" para exportar um .json de segurança de vez em quando.</footer>
+    <footer class="hint">Dados sincronizados em tempo real entre navegadores. Use "Backup" para exportar um .json de segurança de vez em quando.</footer>
   `;
 }
 
@@ -1287,8 +1428,9 @@ function ajustarUsoPacote(id, delta) {
 }
 
 /* ---------- Init ---------- */
-loadData();
+loadCacheLocal();
 render();
+iniciarSync();
 </script>
 </body>
 </html>
