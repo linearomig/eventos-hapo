@@ -410,7 +410,7 @@
 
 <script>
 /* ---------- Estado e persistência ---------- */
-const STORAGE_KEY = 'hapo_painel_eventos_v8';
+const STORAGE_KEY = 'hapo_painel_eventos_v9';
 
 function statusLabel(s) {
   return { planejamento: 'Planejamento', confirmado: 'Confirmado', em_andamento: 'Em andamento', concluido: 'Concluído' }[s] || s;
@@ -460,9 +460,6 @@ const CHECKLIST_TEMPLATE = [
       'Painel de palco com identidade Hapo', 'Backdrop para fotos', 'Totens de sinalização', 'Placas de direcionamento',
       'Banners do evento', 'Materiais impressos', 'QR Codes espalhados pelo evento', 'Tela de espera no LED',
       'Tela de intervalo', 'Tela de chamada para retorno'
-    ]},
-    { titulo: 'Materiais de marca', itens: [
-      'Logo em alta resolução', 'Arquivos para fornecedores', 'Manual visual do evento', 'Paleta de cores aplicada', 'Templates dos materiais'
     ]}
   ]},
   { chave: 'credenciamento', titulo: 'Credenciamento', grupos: [
