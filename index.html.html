@@ -1,0 +1,1297 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Painel de Eventos — HAPO</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Nunito+Sans:ital,opsz,wght@0,6..12,400;0,6..12,600;0,6..12,700;0,6..12,800;1,6..12,600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* Paleta HAPO — só estas 3 cores + branco/preto puro como neutros técnicos */
+    --bg: #F2F2F2;
+    --panel: #FFFFFF;
+    --ink: #0D0E0E;
+    --ink-soft: rgba(13,14,14,0.60);
+    --line: rgba(13,14,14,0.14);
+    --accent: #E84A18;
+    --accent-dark: #C23F14;
+    --accent-soft: rgba(232,74,24,0.10);
+    --neutral-soft: rgba(13,14,14,0.06);
+    --neutral-soft-2: rgba(13,14,14,0.10);
+    /* Tags de cidade — diferenciadas por preenchimento (laranja x escuro), não por matiz nova */
+    --sp: #E84A18;
+    --sp-soft: rgba(232,74,24,0.10);
+    --jvl: #0D0E0E;
+    --jvl-soft: rgba(13,14,14,0.08);
+    /* Status — diferenciados por intensidade/peso dentro da mesma paleta */
+    --st-plan: rgba(13,14,14,0.62);
+    --st-plan-bg: rgba(13,14,14,0.08);
+    --st-conf: #E84A18;
+    --st-conf-bg: rgba(232,74,24,0.10);
+    --st-live: #FFFFFF;
+    --st-live-bg: #E84A18;
+    --st-done: #FFFFFF;
+    --st-done-bg: #0D0E0E;
+    --danger: #C23F14;
+    --shadow: 0 1px 2px rgba(13,14,14,0.06), 0 4px 14px rgba(13,14,14,0.06);
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: 'Nunito Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 24px 80px; }
+
+  header.top {
+    display: flex; align-items: flex-start; justify-content: space-between;
+    gap: 20px; margin-bottom: 22px; flex-wrap: wrap;
+  }
+  header.top h1 {
+    font-size: 22px; margin: 0 0 4px; letter-spacing: -0.01em;
+  }
+  header.top p { margin: 0; color: var(--ink-soft); font-size: 13.5px; }
+  .top-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+
+  button {
+    font-family: inherit; font-size: 13.5px; cursor: pointer;
+    border-radius: 9px; border: 1px solid var(--line);
+    background: var(--panel); color: var(--ink);
+    padding: 9px 14px; transition: all .12s ease;
+  }
+  button:hover { border-color: rgba(13,14,14,0.28); background: var(--neutral-soft); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: white; }
+  button.primary:hover { background: var(--accent-dark); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--ink-soft); padding: 6px 8px; }
+  button.ghost:hover { background: var(--neutral-soft); color: var(--ink); }
+  button.danger-text { color: var(--danger); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.small { padding: 6px 10px; font-size: 12.5px; }
+
+  .global-nav { display: flex; gap: 4px; margin-bottom: 22px; background: var(--neutral-soft); border-radius: 10px; padding: 4px; width: fit-content; }
+  .gnav-item {
+    padding: 8px 16px; font-size: 13px; font-weight: 600; color: var(--ink-soft);
+    border-radius: 8px; cursor: pointer; user-select: none;
+  }
+  .gnav-item.active { background: var(--panel); color: var(--ink); box-shadow: var(--shadow); }
+
+  .tabs { display: flex; gap: 6px; margin-bottom: 18px; border-bottom: 1px solid var(--line); }
+  .tab {
+    padding: 9px 16px; font-size: 13.5px; color: var(--ink-soft);
+    border-bottom: 2px solid transparent; cursor: pointer; user-select: none;
+  }
+  .tab.active { color: var(--ink); border-bottom-color: var(--accent); font-weight: 600; }
+  .tab .count { color: var(--ink-soft); font-weight: 400; margin-left: 4px; }
+
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
+
+  .card {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 16px; box-shadow: var(--shadow); cursor: pointer; position: relative;
+  }
+  .card:hover { border-color: rgba(13,14,14,0.22); }
+  .card .city-tag {
+    display: inline-block; font-size: 10.5px; font-weight: 700; letter-spacing: .04em;
+    text-transform: uppercase; padding: 2px 8px; border-radius: 999px; margin-bottom: 8px;
+  }
+  .city-tag.sp { background: var(--sp-soft); color: var(--sp); }
+  .city-tag.jvl { background: var(--jvl-soft); color: var(--jvl); }
+  .card h3 { margin: 0 0 6px; font-size: 15.5px; }
+  .card .meta { font-size: 12.5px; color: var(--ink-soft); line-height: 1.5; }
+  .status-badge {
+    position: absolute; top: 14px; right: 14px; font-size: 10.5px; font-weight: 700;
+    padding: 3px 9px; border-radius: 999px; letter-spacing: .02em;
+  }
+  .status-planejamento { background: var(--st-plan-bg); color: var(--st-plan); }
+  .status-confirmado { background: var(--st-conf-bg); color: var(--st-conf); }
+  .status-em_andamento { background: var(--st-live-bg); color: var(--st-live); }
+  .status-concluido { background: var(--st-done-bg); color: var(--st-done); }
+
+  .progress-bar { width: 100%; height: 6px; background: var(--neutral-soft); border-radius: 999px; overflow: hidden; }
+  .progress-bar .fill { height: 100%; background: var(--accent); border-radius: 999px; }
+  .card .meta-progress { margin-top: 10px; }
+  .card .meta-progress .progress-bar { height: 5px; margin-bottom: 4px; }
+  .card .meta-progress .label { font-size: 11px; color: var(--ink-soft); }
+
+  .empty {
+    text-align: center; padding: 60px 20px; color: var(--ink-soft); font-size: 14px;
+    border: 1px dashed var(--line); border-radius: var(--radius); background: var(--panel);
+  }
+
+  /* Modal */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(30,28,24,0.45);
+    display: none; align-items: flex-start; justify-content: center;
+    padding: 40px 16px; overflow-y: auto; z-index: 50;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--panel); border-radius: 16px; width: 100%; max-width: 720px;
+    padding: 26px 28px 28px; box-shadow: 0 20px 60px rgba(0,0,0,0.25);
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 18px; }
+  .modal-head h2 { font-size: 18px; margin: 0; }
+  .modal-head .sub { color: var(--ink-soft); font-size: 12.5px; margin-top: 3px; }
+
+  label.field { display: block; font-size: 12px; color: var(--ink-soft); margin-bottom: 4px; font-weight: 600; }
+  input[type=text], input[type=date], input[type=time], select, textarea {
+    width: 100%; font-family: inherit; font-size: 13.5px; padding: 8px 10px;
+    border: 1px solid var(--line); border-radius: 8px; background: #FFFFFF; color: var(--ink);
+    margin-bottom: 14px;
+  }
+  textarea { min-height: 60px; resize: vertical; }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 6px; }
+
+  /* Event detail */
+  .detail-info { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .info-box { background: var(--accent-soft); border-radius: 10px; padding: 10px 12px; }
+  .info-box .k { font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em; color: var(--accent); font-weight: 700; }
+  .info-box .v { font-size: 13.5px; margin-top: 2px; }
+  .info-box .progress-bar { margin-top: 6px; }
+
+  .day-tabs { display: flex; gap: 6px; margin-bottom: 12px; flex-wrap: wrap; }
+  .day-tab {
+    padding: 6px 13px; font-size: 12.5px; border-radius: 999px; border: 1px solid var(--line);
+    cursor: pointer; background: #fff; color: var(--ink-soft);
+  }
+  .day-tab.active { background: var(--accent); border-color: var(--accent); color: white; }
+
+  table.cronograma { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.cronograma th {
+    text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--ink-soft); padding: 8px 10px; border-bottom: 1px solid var(--line);
+  }
+  table.cronograma td { padding: 9px 10px; border-bottom: 1px solid rgba(13,14,14,0.08); vertical-align: top; }
+  table.cronograma tr:hover td { background: var(--neutral-soft); }
+  .col-hora { width: 100px; font-weight: 600; white-space: nowrap; }
+  .col-actions { width: 60px; text-align: right; }
+  .empty-cron { padding: 24px; text-align: center; color: var(--ink-soft); font-size: 13px; }
+
+  .back-btn { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 14px; }
+
+  /* Checklist */
+  .checklist-summary { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+  .checklist-summary .progress-bar { flex: 1; height: 8px; }
+  .checklist-summary .pct { font-size: 13px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .cat-block {
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius);
+    padding: 14px 16px; margin-bottom: 12px;
+  }
+  .cat-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .cat-head h3 { font-size: 14px; margin: 0; }
+  .cat-head .cat-progress { font-size: 11.5px; color: var(--ink-soft); font-weight: 600; }
+  .grupo-titulo { font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: .03em; color: var(--ink-soft); margin: 12px 0 6px; }
+  .grupo-titulo:first-of-type { margin-top: 4px; }
+  ul.check-list { list-style: none; margin: 0 0 4px; padding: 0; }
+  ul.check-list li {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    padding: 5px 2px; border-bottom: 1px solid rgba(13,14,14,0.08); font-size: 13px;
+  }
+  ul.check-list li:last-child { border-bottom: none; }
+  ul.check-list label { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; }
+  ul.check-list input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); flex-shrink: 0; margin: 0; }
+  ul.check-list .done { color: var(--ink-soft); text-decoration: line-through; }
+  .add-item-row { display: flex; gap: 6px; margin: 6px 0 10px; }
+  .add-item-row input { margin-bottom: 0; flex: 1; }
+  .cat-note { font-size: 11.5px; color: var(--ink-soft); font-style: italic; margin: -4px 0 10px; }
+
+  /* Clientes & pacotes */
+  .stat-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat-tile { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; }
+  .stat-tile .k { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-soft); font-weight: 700; }
+  .stat-tile .v { font-size: 22px; font-weight: 700; margin-top: 4px; letter-spacing: -0.01em; }
+  .stat-tile .sub { font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; }
+
+  .filtros-row { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; align-items: flex-end; }
+  .filtros-row .campo { min-width: 200px; }
+  .filtros-row label.field { margin-bottom: 4px; }
+  .filtros-row input, .filtros-row select { margin-bottom: 0; }
+
+  table.pacotes { width: 100%; border-collapse: collapse; font-size: 13px; background: var(--panel); }
+  table.pacotes th {
+    text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .04em;
+    color: var(--ink-soft); padding: 10px 12px; border-bottom: 1px solid var(--line); background: var(--neutral-soft);
+  }
+  table.pacotes td { padding: 10px 12px; border-bottom: 1px solid rgba(13,14,14,0.08); vertical-align: middle; }
+  table.pacotes tr:hover td { background: var(--neutral-soft); }
+  .tipo-tag { font-size: 10.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; white-space: nowrap; }
+  .tipo-comprado { background: var(--st-conf-bg); color: var(--st-conf); }
+  .tipo-cortesia { background: var(--sp-soft); color: var(--sp); }
+  .uso-cell { display: flex; align-items: center; gap: 8px; min-width: 170px; }
+  .uso-cell .progress-bar { flex: 1; height: 6px; }
+  .uso-cell .nums { font-size: 12px; color: var(--ink-soft); white-space: nowrap; }
+  .uso-btns { display: flex; gap: 4px; }
+  .uso-btns button { padding: 3px 8px; font-size: 12px; }
+  .empty-pacotes { padding: 40px; text-align: center; color: var(--ink-soft); font-size: 13px; background: var(--panel); border: 1px dashed var(--line); border-radius: var(--radius); }
+
+  footer.hint {
+    margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
+    font-size: 11.5px; color: var(--ink-soft); text-align: center;
+  }
+
+  @media (max-width: 640px) {
+    .form-row, .detail-info { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap" id="app"></div>
+
+<!-- Modal: novo/editar evento -->
+<div class="overlay" id="overlay-evento">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 id="evento-modal-title">Novo evento</h2>
+        <div class="sub">Preencha os dados gerais — o cronograma e o checklist são montados depois, na tela do evento.</div>
+      </div>
+      <button class="ghost" onclick="closeModal('overlay-evento')">✕</button>
+    </div>
+    <div class="form-row">
+      <div>
+        <label class="field">Cidade</label>
+        <select id="f-cidade">
+          <option value="sp">São Paulo</option>
+          <option value="jvl">Joinville</option>
+        </select>
+      </div>
+      <div>
+        <label class="field">Status</label>
+        <select id="f-status">
+          <option value="planejamento">Planejamento</option>
+          <option value="confirmado">Confirmado</option>
+          <option value="em_andamento">Em andamento</option>
+          <option value="concluido">Concluído</option>
+        </select>
+      </div>
+    </div>
+    <label class="field">Nome do evento</label>
+    <input type="text" id="f-nome" placeholder="Ex: Feira de Design SP 2026" />
+    <div class="form-row">
+      <div>
+        <label class="field">Data de início</label>
+        <input type="date" id="f-data-inicio" />
+      </div>
+      <div>
+        <label class="field">Data de término</label>
+        <input type="date" id="f-data-fim" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div>
+        <label class="field">Local</label>
+        <input type="text" id="f-local" placeholder="Ex: Expo Center Norte" />
+      </div>
+      <div>
+        <label class="field">Responsável geral</label>
+        <input type="text" id="f-responsavel" placeholder="Quem coordena o evento" />
+      </div>
+    </div>
+    <label class="field">Notas / observações</label>
+    <textarea id="f-notas" placeholder="Fornecedores, orçamento, pendências..."></textarea>
+    <div class="modal-actions">
+      <button onclick="closeModal('overlay-evento')">Cancelar</button>
+      <button class="primary" onclick="salvarEvento()">Salvar evento</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: atividade do cronograma -->
+<div class="overlay" id="overlay-atividade">
+  <div class="modal">
+    <div class="modal-head">
+      <div><h2 id="atividade-modal-title">Nova atividade</h2></div>
+      <button class="ghost" onclick="closeModal('overlay-atividade')">✕</button>
+    </div>
+    <div class="form-row">
+      <div>
+        <label class="field">Horário</label>
+        <input type="time" id="a-horario" />
+      </div>
+      <div>
+        <label class="field">Responsável</label>
+        <input type="text" id="a-responsavel" placeholder="Quem executa" />
+      </div>
+    </div>
+    <label class="field">Atividade</label>
+    <input type="text" id="a-atividade" placeholder="Ex: Montagem do stand, abertura, coffee break..." />
+    <label class="field">Recursos / equipamento necessário</label>
+    <textarea id="a-recursos" placeholder="Ex: projetor, mesas, crachás, som..."></textarea>
+    <div class="modal-actions">
+      <button onclick="closeModal('overlay-atividade')">Cancelar</button>
+      <button class="primary" onclick="salvarAtividade()">Salvar atividade</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: import/export -->
+<div class="overlay" id="overlay-dados">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2>Backup dos dados</h2>
+        <div class="sub">Os dados ficam salvos neste navegador. Exporte de vez em quando para não depender só disso.</div>
+      </div>
+      <button class="ghost" onclick="closeModal('overlay-dados')">✕</button>
+    </div>
+    <p style="font-size:13.5px; color:var(--ink-soft); margin-top:0;">Exportar gera um arquivo .json com todos os eventos, cronogramas, checklists e os pacotes de clientes. Importar substitui os dados atuais pelo conteúdo do arquivo escolhido.</p>
+    <div class="modal-actions" style="justify-content:flex-start; flex-wrap:wrap;">
+      <button class="primary" onclick="exportarDados()">⭳ Exportar dados (.json)</button>
+      <button onclick="document.getElementById('import-file').click()">⭱ Importar arquivo</button>
+      <input type="file" id="import-file" accept=".json" style="display:none" onchange="importarDados(event)" />
+    </div>
+  </div>
+</div>
+
+<!-- Modal: pacote de cliente -->
+<div class="overlay" id="overlay-pacote">
+  <div class="modal">
+    <div class="modal-head">
+      <div>
+        <h2 id="pacote-modal-title">Novo registro de cliente</h2>
+        <div class="sub">Cliente da casa que fechou (ou ganhou) um pacote de ingressos para um evento.</div>
+      </div>
+      <button class="ghost" onclick="closeModal('overlay-pacote')">✕</button>
+    </div>
+    <div class="form-row">
+      <div>
+        <label class="field">Cliente</label>
+        <input type="text" id="p-cliente" placeholder="Nome do cliente ou empresa" />
+      </div>
+      <div>
+        <label class="field">Contato</label>
+        <input type="text" id="p-contato" placeholder="Telefone, e-mail..." />
+      </div>
+    </div>
+    <label class="field">Evento</label>
+    <select id="p-evento" onchange="onEventoPacoteChange()">
+      <option value="">Outro / evento ainda não cadastrado</option>
+    </select>
+    <input type="text" id="p-evento-livre" placeholder="Nome do evento (já que não está na lista acima)" style="margin-top:-6px;" />
+    <div class="form-row">
+      <div>
+        <label class="field">Tipo</label>
+        <select id="p-tipo">
+          <option value="comprado">Comprado</option>
+          <option value="cortesia">Cortesia / ganhou</option>
+        </select>
+      </div>
+      <div>
+        <label class="field">Data do fechamento</label>
+        <input type="date" id="p-data" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div>
+        <label class="field">Total de ingressos no pacote</label>
+        <input type="text" inputmode="numeric" id="p-total" placeholder="Ex: 5" />
+      </div>
+      <div>
+        <label class="field">Já utilizados</label>
+        <input type="text" inputmode="numeric" id="p-usado" placeholder="Ex: 2" />
+      </div>
+    </div>
+    <label class="field">Notas</label>
+    <textarea id="p-notas" placeholder="Observações sobre o cliente ou o pacote..."></textarea>
+    <div class="modal-actions">
+      <button onclick="closeModal('overlay-pacote')">Cancelar</button>
+      <button class="primary" onclick="salvarPacote()">Salvar registro</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ---------- Estado e persistência ---------- */
+const STORAGE_KEY = 'hapo_painel_eventos_v8';
+
+function statusLabel(s) {
+  return { planejamento: 'Planejamento', confirmado: 'Confirmado', em_andamento: 'Em andamento', concluido: 'Concluído' }[s] || s;
+}
+function cidadeLabel(c) { return c === 'sp' ? 'São Paulo' : 'Joinville'; }
+
+let __seq = 1;
+function nextId(prefix) { __seq += 1; return prefix + '_' + __seq + '_' + performance.now().toString(36).replace('.', ''); }
+
+/* ---------- Template de checklist (baseado no checklist de orçamento/planejamento da Hapo) ---------- */
+const CHECKLIST_TEMPLATE = [
+  { chave: 'planejamento', titulo: 'Planejamento geral do evento', grupos: [
+    { titulo: null, itens: [
+      'Definir público-alvo e ICP', 'Definir número esperado de participantes', 'Definir orçamento geral',
+      'Definir fornecedores', 'Definir responsáveis internos por área', 'Criar briefing geral do evento'
+    ]}
+  ]},
+  { chave: 'local_infra', titulo: 'Local / infraestrutura', somenteQuandoHaLocalExterno: true, grupos: [
+    { titulo: null, itens: [
+      'Contrato do espaço confirmado', 'Data e horário de montagem reservados', 'Data e horário de desmontagem definidos',
+      'Capacidade da sala validada', 'Layout das mesas/cadeiras definido', 'Palco definido', 'Área de credenciamento definida',
+      'Espaço para coffee break definido', 'Espaço para networking definido', 'Espaço para fotos definido',
+      'Espaço reservado para equipe comercial', 'Espaço reservado para gravações'
+    ]},
+    { titulo: 'Estrutura física', itens: [
+      'Cadeiras suficientes', 'Mesas de apoio', 'Mesa credenciamento', 'Toalha ou acabamento mesa credenciamento',
+      'Extensões elétricas', 'Filtros de linha', 'Adaptadores de tomada', 'Cabos HDMI / USB-C / VGA',
+      'Internet disponível e testada', 'Wi-Fi para participantes', 'Ar condicionado funcionando',
+      'Iluminação adequada', 'Banheiros sinalizados', 'Lixeiras disponíveis', 'Água para equipe'
+    ]}
+  ]},
+  { chave: 'audiovisual', titulo: 'Audiovisual', grupos: [
+    { titulo: null, itens: [
+      'Painel de LED contratado', 'Tamanho do painel definido', 'Conteúdo do painel enviado ao fornecedor', 'Teste do LED realizado'
+    ]},
+    { titulo: 'Som', itens: [
+      'Microfone de mão', 'Microfone lapela', 'Microfone reserva', 'Mesa de som', 'Caixas de som',
+      'Retorno para palestrante', 'Teste de áudio realizado'
+    ]},
+    { titulo: 'Apresentação', itens: [
+      'Notebook principal', 'Notebook reserva', 'Controle de apresentação', 'Passador de slides', 'Carregadores',
+      'Apresentações finais revisadas', 'Vídeos testados', 'Fontes instaladas', 'Backup das apresentações em nuvem e pendrive'
+    ]}
+  ]},
+  { chave: 'identidade', titulo: 'Identidade visual / experiência da marca', grupos: [
+    { titulo: null, itens: [
+      'Painel de palco com identidade Hapo', 'Backdrop para fotos', 'Totens de sinalização', 'Placas de direcionamento',
+      'Banners do evento', 'Materiais impressos', 'QR Codes espalhados pelo evento', 'Tela de espera no LED',
+      'Tela de intervalo', 'Tela de chamada para retorno'
+    ]},
+    { titulo: 'Materiais de marca', itens: [
+      'Logo em alta resolução', 'Arquivos para fornecedores', 'Manual visual do evento', 'Paleta de cores aplicada', 'Templates dos materiais'
+    ]}
+  ]},
+  { chave: 'credenciamento', titulo: 'Credenciamento', grupos: [
+    { titulo: null, itens: [
+      'Lista final de inscritos', 'Sistema de check-in definido', 'Computador/tablet para check-in', 'Etiquetas/crachás impressos',
+      'Cordões de crachá', 'Canetas', 'Lista impressa de participantes', 'Mesa organizada'
+    ]}
+  ]},
+  { chave: 'palestrantes', titulo: 'Palestrantes / mentores', grupos: [
+    { titulo: null, itens: [
+      'Contrato confirmado', 'Agenda alinhada', 'Horário de chegada definido', 'Transporte organizado',
+      'Hospedagem (se necessário)', 'Briefing enviado', 'Apresentação recebida', 'Foto e bio atualizadas', 'Microfone testado'
+    ]}
+  ]},
+  { chave: 'material_participante', titulo: 'Material do participante', grupos: [
+    { titulo: null, itens: [
+      'Kit boas-vindas', 'Caderno', 'Caneta', 'Folder institucional', 'Material comercial',
+      'QR Codes de ofertas', 'Pesquisa de satisfação', 'Certificado (se aplicável)'
+    ]}
+  ]},
+  { chave: 'coffee_break', titulo: 'Coffee break / alimentação', grupos: [
+    { titulo: null, itens: [
+      'Contratar fornecedor', 'Confirmar horários', 'Definir cardápio', 'Café', 'Água', 'Bebidas',
+      'Snacks', 'Copos', 'Guardanapos', 'Pratos/talheres', 'Mesa decorada'
+    ]}
+  ]},
+  { chave: 'marketing', titulo: 'Marketing e divulgação', grupos: [
+    { titulo: null, itens: [
+      'Landing page publicada', 'Campanhas ativas', 'Criativos aprovados', 'E-mails disparados', 'WhatsApp de confirmação',
+      'Sequência de aquecimento', 'Lista de inscritos atualizada', 'Fotógrafo', 'Stories em tempo real',
+      'Depoimentos captados', 'Conteúdo para redes sociais', 'Pesquisa enviada', 'Leads encaminhados comercialmente'
+    ]}
+  ]},
+  { chave: 'comercial', titulo: 'Comercial / vendas no evento', grupos: [
+    { titulo: null, itens: [
+      'Estratégia de oferta definida', 'Pitch comercial alinhado', 'Materiais comerciais impressos', 'QR Code de contratação',
+      'Time comercial escalado', 'Espaço de atendimento definido', 'Script pós-evento preparado', 'Leads classificados'
+    ]}
+  ]},
+  { chave: 'foto_video', titulo: 'Fotografia e vídeo', grupos: [
+    { titulo: null, itens: [
+      'Credenciamento', 'Público chegando', 'Palco', 'Mentores', 'Exercícios práticos', 'Networking', 'Depoimentos', 'Fotos equipe'
+    ]}
+  ]},
+  { chave: 'dia_evento', titulo: 'Dia do evento — checklist operacional', nota: 'Checklist macro do dia. Para o passo a passo com horário, responsável e recursos, use a aba "Cronograma do dia".', grupos: [
+    { titulo: null, itens: [
+      'Check-in equipe', 'Montagem estrutura', 'Teste áudio', 'Teste LED', 'Teste apresentação', 'Organização materiais',
+      'Reunião equipe', 'Recepção participantes', 'Início pontual', 'Controle intervalos', 'Fotos oficiais',
+      'Encerramento', 'Pesquisa satisfação', 'Desmontagem'
+    ]}
+  ]},
+  { chave: 'pos_evento', titulo: 'Pós-evento', nota: 'Alguns itens aqui são métricas, não tarefas (nº inscritos, comparecimento, leads, vendas, ROI) — marcar como "feito" indica só que o número já foi levantado. Se quiser registrar o valor em si, use o campo de notas do evento.', grupos: [
+    { titulo: null, itens: [
+      'Backup fotos/vídeos', 'Relatório do evento', 'Número inscritos', 'Comparecimento', 'Leads gerados',
+      'Reuniões agendadas', 'Vendas realizadas', 'ROI do evento', 'Feedback equipe'
+    ]}
+  ]}
+];
+
+// Categorias que só fazem sentido quando o evento usa um espaço externo/alugado.
+// Em Joinville os eventos acontecem no próprio espaço da Hapo, então essas categorias não se aplicam.
+const CATEGORIAS_SO_LOCAL_EXTERNO = ['local_infra'];
+function categoriaAplicavel(catTemplate, cidade) {
+  if (cidade === 'jvl' && CATEGORIAS_SO_LOCAL_EXTERNO.includes(catTemplate.chave)) return false;
+  return true;
+}
+function clonarCategoria(catTemplate) {
+  return {
+    chave: catTemplate.chave,
+    titulo: catTemplate.titulo,
+    nota: catTemplate.nota || null,
+    grupos: catTemplate.grupos.map(g => ({
+      titulo: g.titulo,
+      itens: g.itens.map(texto => ({ id: nextId('ck'), texto, feito: false }))
+    }))
+  };
+}
+function criarChecklist(cidade) {
+  return CHECKLIST_TEMPLATE.filter(cat => categoriaAplicavel(cat, cidade)).map(clonarCategoria);
+}
+// Ajusta um checklist já existente para a cidade atual do evento (ex: evento mudou de SP para Joinville).
+function ajustarChecklistParaCidade(ev) {
+  if (!ev.checklist) { ev.checklist = criarChecklist(ev.cidade); return; }
+  CATEGORIAS_SO_LOCAL_EXTERNO.forEach(chave => {
+    const temCategoria = ev.checklist.some(c => c.chave === chave);
+    const deveTer = categoriaAplicavel({ chave }, ev.cidade);
+    if (deveTer && !temCategoria) {
+      const catTemplate = CHECKLIST_TEMPLATE.find(c => c.chave === chave);
+      const idxTemplate = CHECKLIST_TEMPLATE.indexOf(catTemplate);
+      ev.checklist.splice(Math.min(idxTemplate, ev.checklist.length), 0, clonarCategoria(catTemplate));
+    } else if (!deveTer && temCategoria) {
+      ev.checklist = ev.checklist.filter(c => c.chave !== chave);
+    }
+  });
+}
+
+function seedData() {
+  return [
+    {
+      id: nextId('ev'), cidade: 'sp', nome: 'Imersão: Vendas + IA',
+      dataInicio: '2026-09-16', dataFim: '2026-09-16', local: 'Morumbi', status: 'planejamento', responsavel: 'Aline',
+      notas: '',
+      dias: [ { data: '2026-09-16', atividades: [
+        { id: nextId('at'), horario: '08:00', atividade: 'Credenciamento + welcome coffee', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '09:00', atividade: 'Abertura', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '09:10', atividade: 'Palestra 1', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '11:00', atividade: 'Visita ao centro de inovação', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '12:00', atividade: 'Almoço (até 13:30)', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '13:30', atividade: 'Palestra 2', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '15:45', atividade: 'Coffee break (15 minutos)', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '16:00', atividade: 'Hot seat (até 16:20)', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '16:20', atividade: 'Cases e premiação (até 16:35)', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '16:35', atividade: 'Finalização (até 17h)', responsavel: '', recursos: '' }
+      ] } ],
+      checklist: criarChecklist('sp')
+    },
+    {
+      id: nextId('ev'), cidade: 'jvl', nome: 'Imersão: Gestão de Times com IA',
+      dataInicio: '2026-09-24', dataFim: '2026-09-24', local: 'HAPO', status: 'planejamento', responsavel: 'Aline',
+      notas: 'Modelo de imersão encurtada (só à tarde) — cogitado para os eventos de Joinville, ao invés do dia inteiro.',
+      dias: [ { data: '2026-09-24', atividades: [
+        { id: nextId('at'), horario: '13:00', atividade: 'Credenciamento (até 13:30)', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '13:30', atividade: 'Início / abertura', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '13:45', atividade: 'Abertura breve (poucos minutos)', responsavel: 'Eduardo', recursos: '' },
+        { id: nextId('at'), horario: '13:45', atividade: 'Bloco (até 15:45)', responsavel: 'Matheus', recursos: '' },
+        { id: nextId('at'), horario: '15:45', atividade: 'Coffee break (30 minutos, até 16:15)', responsavel: '', recursos: '' },
+        { id: nextId('at'), horario: '16:15', atividade: 'Bloco (até 18:30 / 19:00)', responsavel: 'Murilo', recursos: '' },
+        { id: nextId('at'), horario: '18:30', atividade: 'Fechamento e happy hour', responsavel: 'Eduardo', recursos: '' }
+      ] } ],
+      checklist: criarChecklist('jvl')
+    },
+    {
+      id: nextId('ev'), cidade: 'sp', nome: 'Imersão: Vendas + IA',
+      dataInicio: '2026-10-21', dataFim: '2026-10-21', local: 'Ribeirão Preto', status: 'planejamento', responsavel: 'Aline',
+      notas: '',
+      dias: [ { data: '2026-10-21', atividades: [] } ],
+      checklist: criarChecklist('sp')
+    },
+    {
+      id: nextId('ev'), cidade: 'jvl', nome: 'Imersão: Gestão de Representantes e Carteira de Clientes com IA',
+      dataInicio: '2026-10-27', dataFim: '2026-10-27', local: 'HAPO', status: 'planejamento', responsavel: 'Aline',
+      notas: 'Nome provisório — falta definir um nome melhor.',
+      dias: [ { data: '2026-10-27', atividades: [] } ],
+      checklist: criarChecklist('jvl')
+    },
+    {
+      id: nextId('ev'), cidade: 'sp', nome: 'Imersão: Vendas + IA',
+      dataInicio: '2026-11-11', dataFim: '2026-11-11', local: '', status: 'planejamento', responsavel: 'Aline',
+      notas: 'Local ainda sendo definido.',
+      dias: [ { data: '2026-11-11', atividades: [] } ],
+      checklist: criarChecklist('sp')
+    },
+    {
+      id: nextId('ev'), cidade: 'jvl', nome: 'Imersão: Expansão de Mercado com IA',
+      dataInicio: '2026-11-19', dataFim: '2026-11-19', local: 'HAPO', status: 'planejamento', responsavel: 'Aline',
+      notas: '',
+      dias: [ { data: '2026-11-19', atividades: [] } ],
+      checklist: criarChecklist('jvl')
+    }
+  ];
+}
+
+let state = {
+  view: 'eventos',
+  eventos: [],
+  pacotes: [],
+  filtroCidade: 'todos',
+  eventoAtualId: null,
+  diaAtualIndex: 0,
+  abaEvento: 'cronograma',
+  editandoEventoId: null,
+  editandoAtividade: null,
+  editandoPacoteId: null,
+  filtroPacoteEvento: 'todos',
+  filtroPacoteTexto: ''
+};
+
+function loadData() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const dados = JSON.parse(raw);
+      state.eventos = dados.eventos || [];
+      state.pacotes = dados.pacotes || [];
+      state.eventos.forEach(ajustarChecklistParaCidade);
+      return;
+    }
+  } catch (e) { /* localStorage indisponível — segue com seed em memória */ }
+  state.eventos = seedData();
+  state.pacotes = [];
+  saveData();
+}
+function saveData() {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ eventos: state.eventos, pacotes: state.pacotes })); }
+  catch (e) { /* segue só em memória nesta sessão do navegador */ }
+}
+
+/* ---------- Utilidades ---------- */
+function fmtData(d) {
+  if (!d) return '—';
+  const [y,m,dd] = d.split('-');
+  return `${dd}/${m}/${y}`;
+}
+function fmtPeriodo(ev) {
+  if (!ev.dataInicio && !ev.dataFim) return 'data a definir';
+  if (ev.dataInicio && ev.dataFim && ev.dataInicio !== ev.dataFim) return `${fmtData(ev.dataInicio)} — ${fmtData(ev.dataFim)}`;
+  return fmtData(ev.dataInicio || ev.dataFim);
+}
+function ordenarEventos(lista) {
+  return [...lista].sort((a,b) => (a.dataInicio || '9999').localeCompare(b.dataInicio || '9999'));
+}
+function checklistProgresso(ev) {
+  let total = 0, feito = 0;
+  (ev.checklist || []).forEach(cat => cat.grupos.forEach(g => g.itens.forEach(it => { total++; if (it.feito) feito++; })));
+  return { total, feito, pct: total ? Math.round((feito / total) * 100) : 0 };
+}
+function escapeHtml(str) {
+  return String(str).replace(/[&<>"']/g, s => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
+}
+
+/* ---------- Utilidades: pacotes de clientes ---------- */
+function nomeEventoDoPacote(p) {
+  if (p.eventoId) {
+    const ev = state.eventos.find(e => e.id === p.eventoId);
+    if (ev) return `${escapeHtml(ev.nome)} <span style="color:var(--ink-soft);">(${cidadeLabel(ev.cidade)})</span>`;
+    return '<span style="color:var(--ink-soft);">evento removido</span>';
+  }
+  return p.eventoLivre ? escapeHtml(p.eventoLivre) : '<span style="color:var(--ink-soft);">—</span>';
+}
+function tipoPacoteLabel(t) { return t === 'cortesia' ? 'Cortesia' : 'Comprado'; }
+function pacoteRestantes(p) { return Math.max(0, (p.quantidadeTotal || 0) - (p.quantidadeUsada || 0)); }
+function pacotePct(p) { return p.quantidadeTotal ? Math.round((p.quantidadeUsada / p.quantidadeTotal) * 100) : 0; }
+
+/* ---------- Render principal ---------- */
+function renderNavGlobal() {
+  return `
+    <div class="global-nav">
+      <div class="gnav-item ${state.view==='eventos'?'active':''}" onclick="setView('eventos')">🗓 Eventos</div>
+      <div class="gnav-item ${state.view==='clientes'?'active':''}" onclick="setView('clientes')">🎟 Clientes &amp; pacotes</div>
+    </div>
+  `;
+}
+function setView(v) { state.view = v; state.eventoAtualId = null; render(); }
+
+function render() {
+  const app = document.getElementById('app');
+  let corpo;
+  if (state.view === 'clientes') {
+    corpo = renderClientes();
+  } else {
+    corpo = state.eventoAtualId ? renderDetalheEvento() : renderLista();
+  }
+  app.innerHTML = renderNavGlobal() + corpo;
+}
+
+function renderLista() {
+  const todos = state.eventos;
+  const sp = todos.filter(e => e.cidade === 'sp');
+  const jvl = todos.filter(e => e.cidade === 'jvl');
+  const filtro = state.filtroCidade;
+  const visiveis = ordenarEventos(filtro === 'todos' ? todos : todos.filter(e => e.cidade === filtro));
+
+  return `
+    <header class="top">
+      <div>
+        <h1>Painel de Eventos — HAPO</h1>
+        <p>Acompanhamento dos eventos de São Paulo e Joinville, com cronograma do dia e checklist de planejamento para cada um.</p>
+      </div>
+      <div class="top-actions">
+        <button onclick="openDadosModal()">Backup</button>
+        <button class="primary" onclick="abrirNovoEvento()">+ Novo evento</button>
+      </div>
+    </header>
+
+    <div class="tabs">
+      <div class="tab ${filtro==='todos'?'active':''}" onclick="setFiltro('todos')">Todos <span class="count">${todos.length}</span></div>
+      <div class="tab ${filtro==='sp'?'active':''}" onclick="setFiltro('sp')">São Paulo <span class="count">${sp.length}</span></div>
+      <div class="tab ${filtro==='jvl'?'active':''}" onclick="setFiltro('jvl')">Joinville <span class="count">${jvl.length}</span></div>
+    </div>
+
+    ${visiveis.length === 0 ? `
+      <div class="empty">Nenhum evento aqui ainda.<br/>Clique em "+ Novo evento" para começar.</div>
+    ` : `
+      <div class="grid">
+        ${visiveis.map(ev => {
+          const prog = checklistProgresso(ev);
+          return `
+          <div class="card" onclick="abrirEvento('${ev.id}')">
+            <span class="status-badge status-${ev.status}">${statusLabel(ev.status)}</span>
+            <span class="city-tag ${ev.cidade}">${cidadeLabel(ev.cidade)}</span>
+            <h3>${escapeHtml(ev.nome || 'Sem nome')}</h3>
+            <div class="meta">
+              📅 ${fmtPeriodo(ev)}<br/>
+              📍 ${escapeHtml(ev.local || 'local a definir')}<br/>
+              ${ev.responsavel ? '👤 ' + escapeHtml(ev.responsavel) : ''}
+            </div>
+            <div class="meta-progress">
+              <div class="progress-bar"><div class="fill" style="width:${prog.pct}%"></div></div>
+              <div class="label">Checklist: ${prog.feito}/${prog.total} (${prog.pct}%)</div>
+            </div>
+          </div>
+        `}).join('')}
+      </div>
+    `}
+
+    <footer class="hint">Dados salvos neste navegador. Use "Backup" para exportar um .json de segurança de vez em quando.</footer>
+  `;
+}
+
+function renderDetalheEvento() {
+  const ev = state.eventos.find(e => e.id === state.eventoAtualId);
+  if (!ev) { state.eventoAtualId = null; return renderLista(); }
+  if (!ev.dias || ev.dias.length === 0) ev.dias = [{ data: ev.dataInicio || '', atividades: [] }];
+  const prog = checklistProgresso(ev);
+
+  return `
+    <button class="ghost back-btn" onclick="voltarLista()">← Voltar para todos os eventos</button>
+
+    <header class="top">
+      <div>
+        <span class="city-tag ${ev.cidade}">${cidadeLabel(ev.cidade)}</span>
+        <span class="status-badge status-${ev.status}" style="position:static; margin-left:8px;">${statusLabel(ev.status)}</span>
+        <h1 style="margin-top:8px;">${escapeHtml(ev.nome || 'Sem nome')}</h1>
+      </div>
+      <div class="top-actions">
+        <button onclick="abrirEditarEvento('${ev.id}')">Editar evento</button>
+        <button class="danger-text" onclick="excluirEvento('${ev.id}')">Excluir</button>
+      </div>
+    </header>
+
+    <div class="detail-info">
+      <div class="info-box"><div class="k">Período</div><div class="v">${fmtPeriodo(ev)}</div></div>
+      <div class="info-box"><div class="k">Local</div><div class="v">${escapeHtml(ev.local || '—')}</div></div>
+      <div class="info-box"><div class="k">Responsável geral</div><div class="v">${escapeHtml(ev.responsavel || '—')}</div></div>
+      <div class="info-box">
+        <div class="k">Checklist</div><div class="v">${prog.feito}/${prog.total} (${prog.pct}%)</div>
+        <div class="progress-bar"><div class="fill" style="width:${prog.pct}%"></div></div>
+      </div>
+    </div>
+    ${ev.notas ? `<p style="font-size:13px; color:var(--ink-soft); margin-top:-8px; margin-bottom:22px;">📝 ${escapeHtml(ev.notas)}</p>` : ''}
+
+    <div class="tabs">
+      <div class="tab ${state.abaEvento==='cronograma'?'active':''}" onclick="setAbaEvento('cronograma')">Cronograma do dia</div>
+      <div class="tab ${state.abaEvento==='checklist'?'active':''}" onclick="setAbaEvento('checklist')">Checklist do evento <span class="count">${prog.pct}%</span></div>
+    </div>
+
+    ${state.abaEvento === 'cronograma' ? renderCronogramaTab(ev) : renderChecklistTab(ev)}
+  `;
+}
+
+function renderCronogramaTab(ev) {
+  const diaIdx = Math.min(state.diaAtualIndex, ev.dias.length - 1);
+  const dia = ev.dias[diaIdx];
+  const atividadesOrdenadas = [...dia.atividades].sort((a,b) => (a.horario||'').localeCompare(b.horario||''));
+
+  return `
+    <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:4px;">
+      <h2 style="font-size:15px; margin:0;">Cronograma do dia</h2>
+      <div style="display:flex; gap:8px;">
+        <button onclick="adicionarDia('${ev.id}')">+ Adicionar dia</button>
+        <button class="primary" onclick="abrirNovaAtividade('${ev.id}', ${diaIdx})">+ Atividade</button>
+      </div>
+    </div>
+
+    ${ev.dias.length > 1 ? `
+      <div class="day-tabs">
+        ${ev.dias.map((d, i) => `
+          <div class="day-tab ${i===diaIdx?'active':''}" onclick="selecionarDia(${i})">
+            Dia ${i+1}${d.data ? ' · ' + fmtData(d.data) : ''}
+          </div>
+        `).join('')}
+      </div>
+    ` : ''}
+
+    <div style="margin-bottom:14px; max-width:220px;">
+      <label class="field">Data deste dia</label>
+      <input type="date" value="${dia.data || ''}" onchange="atualizarDataDia('${ev.id}', ${diaIdx}, this.value)" />
+    </div>
+
+    <div style="background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); overflow:hidden;">
+      ${atividadesOrdenadas.length === 0 ? `
+        <div class="empty-cron">Nenhuma atividade ainda neste dia. Clique em "+ Atividade" para montar o cronograma.</div>
+      ` : `
+        <table class="cronograma">
+          <thead><tr>
+            <th class="col-hora">Horário</th><th>Atividade</th><th>Responsável</th><th>Recursos / equipamento</th><th class="col-actions"></th>
+          </tr></thead>
+          <tbody>
+            ${atividadesOrdenadas.map(a => `
+              <tr>
+                <td class="col-hora">${a.horario || '—'}</td>
+                <td>${escapeHtml(a.atividade || '')}</td>
+                <td>${escapeHtml(a.responsavel || '—')}</td>
+                <td>${escapeHtml(a.recursos || '—')}</td>
+                <td class="col-actions">
+                  <button class="ghost" title="Editar" onclick="abrirEditarAtividade('${ev.id}', ${diaIdx}, '${a.id}')">✎</button>
+                  <button class="ghost danger-text" title="Excluir" onclick="excluirAtividade('${ev.id}', ${diaIdx}, '${a.id}')">✕</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      `}
+    </div>
+  `;
+}
+
+function renderChecklistTab(ev) {
+  const prog = checklistProgresso(ev);
+  return `
+    <div class="checklist-summary">
+      <div class="progress-bar"><div class="fill" style="width:${prog.pct}%"></div></div>
+      <div class="pct">${prog.feito}/${prog.total} · ${prog.pct}%</div>
+    </div>
+    ${ev.checklist.map((cat, i) => {
+      let catTotal = 0, catFeito = 0;
+      cat.grupos.forEach(g => g.itens.forEach(it => { catTotal++; if (it.feito) catFeito++; }));
+      return `
+        <div class="cat-block">
+          <div class="cat-head"><h3>${i+1}. ${escapeHtml(cat.titulo)}</h3><span class="cat-progress">${catFeito}/${catTotal}</span></div>
+          ${cat.nota ? `<div class="cat-note">${escapeHtml(cat.nota)}</div>` : ''}
+          ${cat.grupos.map((g, j) => `
+            ${g.titulo ? `<div class="grupo-titulo">${escapeHtml(g.titulo)}</div>` : ''}
+            <ul class="check-list">
+              ${g.itens.map(it => `
+                <li>
+                  <label>
+                    <input type="checkbox" ${it.feito?'checked':''} onchange="toggleChecklistItem('${ev.id}',${i},${j},'${it.id}')" />
+                    <span class="${it.feito?'done':''}">${escapeHtml(it.texto)}</span>
+                  </label>
+                  <button class="ghost danger-text" title="Remover item" onclick="removerItemChecklist('${ev.id}',${i},${j},'${it.id}')">✕</button>
+                </li>
+              `).join('')}
+            </ul>
+            <div class="add-item-row">
+              <input type="text" placeholder="+ adicionar item nesta seção" id="novo-item-${i}-${j}" onkeydown="if(event.key==='Enter'){adicionarItemChecklist('${ev.id}',${i},${j}); event.preventDefault();}" />
+              <button class="small" onclick="adicionarItemChecklist('${ev.id}',${i},${j})">Adicionar</button>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }).join('')}
+  `;
+}
+
+/* ---------- Ações: navegação ---------- */
+function setFiltro(f) { state.filtroCidade = f; render(); }
+function abrirEvento(id) { state.eventoAtualId = id; state.diaAtualIndex = 0; state.abaEvento = 'cronograma'; render(); }
+function voltarLista() { state.eventoAtualId = null; render(); }
+function selecionarDia(i) { state.diaAtualIndex = i; render(); }
+function setAbaEvento(aba) { state.abaEvento = aba; render(); }
+
+/* ---------- Ações: evento ---------- */
+function abrirNovoEvento() {
+  state.editandoEventoId = null;
+  document.getElementById('evento-modal-title').textContent = 'Novo evento';
+  document.getElementById('f-cidade').value = 'sp';
+  document.getElementById('f-status').value = 'planejamento';
+  document.getElementById('f-nome').value = '';
+  document.getElementById('f-data-inicio').value = '';
+  document.getElementById('f-data-fim').value = '';
+  document.getElementById('f-local').value = '';
+  document.getElementById('f-responsavel').value = '';
+  document.getElementById('f-notas').value = '';
+  openModal('overlay-evento');
+}
+function abrirEditarEvento(id) {
+  const ev = state.eventos.find(e => e.id === id);
+  if (!ev) return;
+  state.editandoEventoId = id;
+  document.getElementById('evento-modal-title').textContent = 'Editar evento';
+  document.getElementById('f-cidade').value = ev.cidade;
+  document.getElementById('f-status').value = ev.status;
+  document.getElementById('f-nome').value = ev.nome || '';
+  document.getElementById('f-data-inicio').value = ev.dataInicio || '';
+  document.getElementById('f-data-fim').value = ev.dataFim || '';
+  document.getElementById('f-local').value = ev.local || '';
+  document.getElementById('f-responsavel').value = ev.responsavel || '';
+  document.getElementById('f-notas').value = ev.notas || '';
+  openModal('overlay-evento');
+}
+function salvarEvento() {
+  const nome = document.getElementById('f-nome').value.trim();
+  if (!nome) { alert('Dê um nome para o evento.'); return; }
+  const dados = {
+    cidade: document.getElementById('f-cidade').value,
+    status: document.getElementById('f-status').value,
+    nome,
+    dataInicio: document.getElementById('f-data-inicio').value,
+    dataFim: document.getElementById('f-data-fim').value,
+    local: document.getElementById('f-local').value.trim(),
+    responsavel: document.getElementById('f-responsavel').value.trim(),
+    notas: document.getElementById('f-notas').value.trim(),
+  };
+  if (state.editandoEventoId) {
+    const ev = state.eventos.find(e => e.id === state.editandoEventoId);
+    Object.assign(ev, dados);
+    ajustarChecklistParaCidade(ev);
+  } else {
+    state.eventos.push({ id: nextId('ev'), ...dados, dias: [{ data: dados.dataInicio || '', atividades: [] }], checklist: criarChecklist(dados.cidade) });
+  }
+  saveData();
+  closeModal('overlay-evento');
+  render();
+}
+function excluirEvento(id) {
+  if (!confirm('Excluir este evento, o cronograma e o checklist dele? Não tem como desfazer.')) return;
+  state.eventos = state.eventos.filter(e => e.id !== id);
+  state.eventoAtualId = null;
+  saveData();
+  render();
+}
+
+/* ---------- Ações: dias ---------- */
+function adicionarDia(evId) {
+  const ev = state.eventos.find(e => e.id === evId);
+  ev.dias.push({ data: '', atividades: [] });
+  state.diaAtualIndex = ev.dias.length - 1;
+  saveData();
+  render();
+}
+function atualizarDataDia(evId, diaIdx, valor) {
+  const ev = state.eventos.find(e => e.id === evId);
+  ev.dias[diaIdx].data = valor;
+  saveData();
+  render();
+}
+
+/* ---------- Ações: atividades ---------- */
+function abrirNovaAtividade(evId, diaIdx) {
+  state.editandoAtividade = { eventoId: evId, diaIndex: diaIdx, atividadeId: null };
+  document.getElementById('atividade-modal-title').textContent = 'Nova atividade';
+  document.getElementById('a-horario').value = '';
+  document.getElementById('a-responsavel').value = '';
+  document.getElementById('a-atividade').value = '';
+  document.getElementById('a-recursos').value = '';
+  openModal('overlay-atividade');
+}
+function abrirEditarAtividade(evId, diaIdx, atId) {
+  const ev = state.eventos.find(e => e.id === evId);
+  const at = ev.dias[diaIdx].atividades.find(a => a.id === atId);
+  if (!at) return;
+  state.editandoAtividade = { eventoId: evId, diaIndex: diaIdx, atividadeId: atId };
+  document.getElementById('atividade-modal-title').textContent = 'Editar atividade';
+  document.getElementById('a-horario').value = at.horario || '';
+  document.getElementById('a-responsavel').value = at.responsavel || '';
+  document.getElementById('a-atividade').value = at.atividade || '';
+  document.getElementById('a-recursos').value = at.recursos || '';
+  openModal('overlay-atividade');
+}
+function salvarAtividade() {
+  const atividade = document.getElementById('a-atividade').value.trim();
+  if (!atividade) { alert('Descreva a atividade.'); return; }
+  const dados = {
+    horario: document.getElementById('a-horario').value,
+    atividade,
+    responsavel: document.getElementById('a-responsavel').value.trim(),
+    recursos: document.getElementById('a-recursos').value.trim(),
+  };
+  const { eventoId, diaIndex, atividadeId } = state.editandoAtividade;
+  const ev = state.eventos.find(e => e.id === eventoId);
+  if (atividadeId) {
+    const at = ev.dias[diaIndex].atividades.find(a => a.id === atividadeId);
+    Object.assign(at, dados);
+  } else {
+    ev.dias[diaIndex].atividades.push({ id: nextId('at'), ...dados });
+  }
+  saveData();
+  closeModal('overlay-atividade');
+  render();
+}
+function excluirAtividade(evId, diaIdx, atId) {
+  const ev = state.eventos.find(e => e.id === evId);
+  ev.dias[diaIdx].atividades = ev.dias[diaIdx].atividades.filter(a => a.id !== atId);
+  saveData();
+  render();
+}
+
+/* ---------- Ações: checklist ---------- */
+function toggleChecklistItem(evId, catIdx, grupoIdx, itemId) {
+  const ev = state.eventos.find(e => e.id === evId);
+  const it = ev.checklist[catIdx].grupos[grupoIdx].itens.find(x => x.id === itemId);
+  it.feito = !it.feito;
+  saveData();
+  render();
+}
+function adicionarItemChecklist(evId, catIdx, grupoIdx) {
+  const input = document.getElementById(`novo-item-${catIdx}-${grupoIdx}`);
+  const texto = input.value.trim();
+  if (!texto) return;
+  const ev = state.eventos.find(e => e.id === evId);
+  ev.checklist[catIdx].grupos[grupoIdx].itens.push({ id: nextId('ck'), texto, feito: false });
+  saveData();
+  render();
+}
+function removerItemChecklist(evId, catIdx, grupoIdx, itemId) {
+  const ev = state.eventos.find(e => e.id === evId);
+  ev.checklist[catIdx].grupos[grupoIdx].itens = ev.checklist[catIdx].grupos[grupoIdx].itens.filter(x => x.id !== itemId);
+  saveData();
+  render();
+}
+
+/* ---------- Modais ---------- */
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function openDadosModal() { openModal('overlay-dados'); }
+
+/* ---------- Backup ---------- */
+function exportarDados() {
+  const blob = new Blob([JSON.stringify({ eventos: state.eventos, pacotes: state.pacotes }, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'eventos-hapo-backup.json';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+function importarDados(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const dados = JSON.parse(e.target.result);
+      const eventos = Array.isArray(dados) ? dados : dados.eventos;
+      const pacotes = Array.isArray(dados) ? [] : (dados.pacotes || []);
+      if (!Array.isArray(eventos)) throw new Error('formato inválido');
+      if (!confirm('Isso vai substituir todos os eventos e pacotes de clientes atuais pelo conteúdo do arquivo. Continuar?')) return;
+      eventos.forEach(ajustarChecklistParaCidade);
+      state.eventos = eventos;
+      state.pacotes = pacotes;
+      saveData();
+      closeModal('overlay-dados');
+      render();
+    } catch (err) {
+      alert('Não consegui ler esse arquivo. Confirme que é um .json exportado por este painel.');
+    }
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+/* ---------- Ações: clientes / pacotes ---------- */
+function renderClientes() {
+  const eventosOrdenados = ordenarEventos(state.eventos);
+  const filtro = state.filtroPacoteEvento;
+  const texto = state.filtroPacoteTexto.trim().toLowerCase();
+  let visiveis = state.pacotes;
+  if (filtro !== 'todos') visiveis = visiveis.filter(p => p.eventoId === filtro);
+  if (texto) visiveis = visiveis.filter(p => (p.cliente || '').toLowerCase().includes(texto));
+
+  const totalIngressos = visiveis.reduce((s,p) => s + (p.quantidadeTotal||0), 0);
+  const totalUsados = visiveis.reduce((s,p) => s + (p.quantidadeUsada||0), 0);
+  const totalRestantes = totalIngressos - totalUsados;
+  const clientesUnicos = new Set(visiveis.map(p => (p.cliente||'').trim().toLowerCase()).filter(Boolean)).size;
+  const pctGeral = totalIngressos ? Math.round((totalUsados/totalIngressos)*100) : 0;
+
+  return `
+    <header class="top">
+      <div>
+        <h1>Clientes &amp; pacotes de ingressos</h1>
+        <p>Acompanhamento dos clientes da casa que fecharam ou ganharam pacotes de ingressos para os eventos.</p>
+      </div>
+      <div class="top-actions">
+        <button onclick="openDadosModal()">Backup</button>
+        <button class="primary" onclick="abrirNovoPacote()">+ Novo registro</button>
+      </div>
+    </header>
+
+    <div class="stat-row">
+      <div class="stat-tile"><div class="k">Clientes</div><div class="v">${clientesUnicos}</div><div class="sub">${visiveis.length} registro(s)</div></div>
+      <div class="stat-tile"><div class="k">Ingressos fechados</div><div class="v">${totalIngressos}</div></div>
+      <div class="stat-tile"><div class="k">Já utilizados</div><div class="v">${totalUsados}</div><div class="sub">${pctGeral}% do total</div></div>
+      <div class="stat-tile"><div class="k">Restantes</div><div class="v">${totalRestantes}</div></div>
+    </div>
+
+    <div class="filtros-row">
+      <div class="campo">
+        <label class="field">Buscar cliente</label>
+        <input type="text" placeholder="Nome do cliente..." value="${escapeHtml(state.filtroPacoteTexto)}" oninput="filtrarPacotesTexto(this.value)" />
+      </div>
+      <div class="campo">
+        <label class="field">Evento</label>
+        <select onchange="filtrarPacotesEvento(this.value)">
+          <option value="todos" ${filtro==='todos'?'selected':''}>Todos os eventos</option>
+          ${eventosOrdenados.map(ev => `<option value="${ev.id}" ${filtro===ev.id?'selected':''}>${escapeHtml(ev.nome)} — ${cidadeLabel(ev.cidade)}</option>`).join('')}
+        </select>
+      </div>
+    </div>
+
+    ${visiveis.length === 0 ? `
+      <div class="empty-pacotes">Nenhum registro ainda.<br/>Clique em "+ Novo registro" para cadastrar o primeiro cliente.</div>
+    ` : `
+      <div style="overflow-x:auto; border:1px solid var(--line); border-radius:var(--radius);">
+        <table class="pacotes">
+          <thead><tr>
+            <th>Cliente</th><th>Evento</th><th>Tipo</th><th>Uso do pacote</th><th style="width:60px;"></th>
+          </tr></thead>
+          <tbody>
+            ${visiveis.map(p => `
+              <tr>
+                <td>
+                  <strong>${escapeHtml(p.cliente || 'Sem nome')}</strong>
+                  ${p.contato ? `<br/><span style="font-size:11.5px; color:var(--ink-soft);">${escapeHtml(p.contato)}</span>` : ''}
+                </td>
+                <td>${nomeEventoDoPacote(p)}</td>
+                <td><span class="tipo-tag tipo-${p.tipo}">${tipoPacoteLabel(p.tipo)}</span></td>
+                <td>
+                  <div class="uso-cell">
+                    <div class="progress-bar"><div class="fill" style="width:${pacotePct(p)}%"></div></div>
+                    <span class="nums">${p.quantidadeUsada}/${p.quantidadeTotal}</span>
+                  </div>
+                  <div class="uso-btns">
+                    <button onclick="ajustarUsoPacote('${p.id}', -1)">−1 usado</button>
+                    <button onclick="ajustarUsoPacote('${p.id}', 1)">+1 usado</button>
+                  </div>
+                </td>
+                <td class="col-actions">
+                  <button class="ghost" title="Editar" onclick="abrirEditarPacote('${p.id}')">✎</button>
+                  <button class="ghost danger-text" title="Excluir" onclick="excluirPacote('${p.id}')">✕</button>
+                </td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `}
+
+    <footer class="hint">Dados salvos neste navegador. Use "Backup" para exportar um .json de segurança de vez em quando.</footer>
+  `;
+}
+
+function filtrarPacotesTexto(v) { state.filtroPacoteTexto = v; render(); }
+function filtrarPacotesEvento(v) { state.filtroPacoteEvento = v; render(); }
+
+function popularSelectEventoPacote(selecionadoId) {
+  const select = document.getElementById('p-evento');
+  const eventosOrdenados = ordenarEventos(state.eventos);
+  select.innerHTML = '<option value="">Outro / evento ainda não cadastrado</option>' +
+    eventosOrdenados.map(ev => `<option value="${ev.id}">${escapeHtml(ev.nome)} — ${cidadeLabel(ev.cidade)} (${fmtPeriodo(ev)})</option>`).join('');
+  select.value = selecionadoId || '';
+  onEventoPacoteChange();
+}
+function onEventoPacoteChange() {
+  const select = document.getElementById('p-evento');
+  const livre = document.getElementById('p-evento-livre');
+  livre.style.display = select.value ? 'none' : 'block';
+}
+function abrirNovoPacote() {
+  state.editandoPacoteId = null;
+  document.getElementById('pacote-modal-title').textContent = 'Novo registro de cliente';
+  document.getElementById('p-cliente').value = '';
+  document.getElementById('p-contato').value = '';
+  popularSelectEventoPacote('');
+  document.getElementById('p-evento-livre').value = '';
+  document.getElementById('p-tipo').value = 'comprado';
+  document.getElementById('p-data').value = '';
+  document.getElementById('p-total').value = '';
+  document.getElementById('p-usado').value = '';
+  document.getElementById('p-notas').value = '';
+  openModal('overlay-pacote');
+}
+function abrirEditarPacote(id) {
+  const p = state.pacotes.find(x => x.id === id);
+  if (!p) return;
+  state.editandoPacoteId = id;
+  document.getElementById('pacote-modal-title').textContent = 'Editar registro';
+  document.getElementById('p-cliente').value = p.cliente || '';
+  document.getElementById('p-contato').value = p.contato || '';
+  popularSelectEventoPacote(p.eventoId || '');
+  document.getElementById('p-evento-livre').value = p.eventoLivre || '';
+  document.getElementById('p-tipo').value = p.tipo || 'comprado';
+  document.getElementById('p-data').value = p.dataFechamento || '';
+  document.getElementById('p-total').value = p.quantidadeTotal ?? '';
+  document.getElementById('p-usado').value = p.quantidadeUsada ?? '';
+  document.getElementById('p-notas').value = p.notas || '';
+  openModal('overlay-pacote');
+}
+function salvarPacote() {
+  const cliente = document.getElementById('p-cliente').value.trim();
+  if (!cliente) { alert('Informe o nome do cliente.'); return; }
+  const total = parseInt(document.getElementById('p-total').value, 10);
+  if (!total || total < 1) { alert('Informe o total de ingressos do pacote (número maior que zero).'); return; }
+  let usado = parseInt(document.getElementById('p-usado').value, 10);
+  if (isNaN(usado) || usado < 0) usado = 0;
+  if (usado > total) { alert('A quantidade usada não pode ser maior que o total do pacote.'); return; }
+  const eventoId = document.getElementById('p-evento').value;
+  const dados = {
+    cliente,
+    contato: document.getElementById('p-contato').value.trim(),
+    eventoId: eventoId || '',
+    eventoLivre: eventoId ? '' : document.getElementById('p-evento-livre').value.trim(),
+    tipo: document.getElementById('p-tipo').value,
+    dataFechamento: document.getElementById('p-data').value,
+    quantidadeTotal: total,
+    quantidadeUsada: usado,
+    notas: document.getElementById('p-notas').value.trim(),
+  };
+  if (state.editandoPacoteId) {
+    const p = state.pacotes.find(x => x.id === state.editandoPacoteId);
+    Object.assign(p, dados);
+  } else {
+    state.pacotes.push({ id: nextId('pc'), ...dados });
+  }
+  saveData();
+  closeModal('overlay-pacote');
+  render();
+}
+function excluirPacote(id) {
+  if (!confirm('Excluir este registro de cliente/pacote? Não tem como desfazer.')) return;
+  state.pacotes = state.pacotes.filter(p => p.id !== id);
+  saveData();
+  render();
+}
+function ajustarUsoPacote(id, delta) {
+  const p = state.pacotes.find(x => x.id === id);
+  if (!p) return;
+  let novo = (p.quantidadeUsada || 0) + delta;
+  novo = Math.max(0, Math.min(p.quantidadeTotal || 0, novo));
+  p.quantidadeUsada = novo;
+  saveData();
+  render();
+}
+
+/* ---------- Init ---------- */
+loadData();
+render();
+</script>
+</body>
+</html>
